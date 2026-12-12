@@ -18,6 +18,7 @@ convert.sh
 configs/test_config.yaml
 
 assets/checkpoints/*
+xe_human_kidney_data/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

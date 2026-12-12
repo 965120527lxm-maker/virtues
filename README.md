@@ -66,7 +66,7 @@ All training datasets used in VirTues (except where licensing restrictions apply
 1. **[spora [data]](https://spora.bioimagearchive.org/projects/spora)** is a curated collection of over 31 spatial proteomics datasets, all following a harmonized data format using state-of-the-art file formats optimized for machine learning. The available datasets can be browsed [here](https://spora.bioimagearchive.org/bioimage-archive/projects/spora/dataset).
 2. **[spora [io]](https://github.com/bunnelab/spora-io)** is a python data loading interface for easy and efficient access to the data once downloaded.
 3. **[spora [bench]](https://github.com/bunnelab/spora-bench)** is a benchmark suite for spatial proteomics foundation models.
-
+d
 To downloads datasets of **spora [data]**, visit the [dataset browser](https://spora.bioimagearchive.org/bioimage-archive/projects/spora/dataset), select your dataset, click download and execute the shown `rclone` command.
 
 

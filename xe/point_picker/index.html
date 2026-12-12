@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Xenium paired landmark picker</title>
+  <style>
+    :root { color-scheme: light; --ink:#151515; --muted:#555; --line:#c9c9c9; --paper:#fff; --panel:#f4f4f4; }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--ink); background:#ededed; font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    header { display:flex; align-items:center; gap:18px; padding:12px 18px; border-bottom:1px solid var(--line); background:var(--paper); }
+    header h1 { margin:0; font-size:18px; font-weight:650; }
+    header .sample { color:var(--muted); }
+    .layout { display:grid; grid-template-columns:minmax(0,1fr) 310px; gap:12px; padding:12px; height:calc(100vh - 57px); min-height:540px; }
+    .viewers { display:grid; grid-template-columns:1fr 1fr; gap:12px; min-width:0; }
+    .viewer,.sidebar { min-width:0; border:1px solid var(--line); background:var(--paper); }
+    .viewer { display:flex; flex-direction:column; min-height:0; }
+    .viewer-head { min-height:54px; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 12px; border-bottom:1px solid var(--line); }
+    .viewer-head h2 { margin:0; font-size:16px; }
+    .sub { font-size:12px; color:var(--muted); }
+    .controls { display:flex; gap:4px; }
+    button,select { border:1px solid #777; border-radius:4px; color:var(--ink); background:#fff; font:inherit; }
+    button { cursor:pointer; padding:5px 9px; }
+    button:hover { background:#e8e8e8; }
+    button.primary { color:#fff; border-color:#171717; background:#171717; }
+    button.primary:hover { background:#333; }
+    .canvas-wrap { position:relative; flex:1; min-height:0; overflow:hidden; background:#101010; }
+    canvas { display:block; width:100%; height:100%; cursor:crosshair; touch-action:none; }
+    .help { padding:6px 10px; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
+    .sidebar { padding:12px; overflow:auto; }
+    .sidebar h2 { margin:0 0 8px; font-size:16px; }
+    .instructions { margin:0 0 12px; padding:9px 10px; background:var(--panel); color:#222; font-size:12px; }
+    .buttons { display:flex; gap:7px; margin:8px 0 12px; }
+    .buttons button { flex:1; }
+    .table-wrap { overflow:auto; border:1px solid var(--line); }
+    table { width:100%; border-collapse:collapse; font-size:12px; }
+    th,td { padding:6px 5px; border-bottom:1px solid #ddd; text-align:left; vertical-align:middle; }
+    th { position:sticky; top:0; background:#f3f3f3; font-weight:600; }
+    tr:last-child td { border-bottom:0; }
+    tr.active { background:#ededed; }
+    .pair-select { cursor:pointer; font-weight:650; }
+    td select { width:100%; padding:3px 2px; font-size:11px; }
+    td .delete { padding:2px 6px; border:0; font-size:16px; }
+    .export { width:100%; margin-top:10px; }
+    .meta { margin-top:12px; padding-top:10px; border-top:1px solid var(--line); color:var(--muted); font-size:11px; overflow-wrap:anywhere; }
+    .status { margin-top:8px; min-height:20px; color:var(--muted); font-size:12px; }
+    @media(max-width:1050px) { .layout { height:auto; min-height:0; grid-template-columns:1fr; } .viewers { min-height:65vh; } .sidebar { max-height:none; } }
+    @media(max-width:650px) { .viewers { grid-template-columns:1fr; } .viewer { height:55vh; } header { align-items:flex-start; flex-direction:column; gap:2px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Paired landmark picker</h1>
+    <span class="sample">Xenium human kidney FFPE · raw H&amp;E and DAPI</span>
+  </header>
+  <main class="layout">
+    <section class="viewers">
+      <article class="viewer">
+        <div class="viewer-head">
+          <div><h2>H&amp;E</h2><div class="sub" id="heMeta">Loading image…</div></div>
+          <div class="controls"><button data-action="out" data-view="he" aria-label="Zoom out">−</button><button data-action="in" data-view="he" aria-label="Zoom in">+</button><button data-action="fit" data-view="he">Fit</button></div>
+        </div>
+        <div class="canvas-wrap"><canvas id="heCanvas"></canvas></div>
+        <div class="help">Wheel: zoom · Drag: pan · Click a recognizable structure to set its H&amp;E point</div>
+      </article>
+      <article class="viewer">
+        <div class="viewer-head">
+          <div><h2>DAPI</h2><div class="sub" id="dapiMeta">Loading image…</div></div>
+          <div class="controls"><button data-action="out" data-view="dapi" aria-label="Zoom out">−</button><button data-action="in" data-view="dapi" aria-label="Zoom in">+</button><button data-action="fit" data-view="dapi">Fit</button></div>
+        </div>
+        <div class="canvas-wrap"><canvas id="dapiCanvas"></canvas></div>
+        <div class="help">Wheel: zoom · Drag: pan · Click the matching structure to set its DAPI point</div>
+      </article>
+    </section>
+
+    <aside class="sidebar">
+      <h2>Landmark pairs</h2>
+      <p class="instructions">Create one row per structure. Click it, then click that landmark once in each image. Start with 6–8 well-spaced pairs for fitting; mark additional pairs as holdout to check the fit.</p>
+      <div class="buttons"><button class="primary" id="addPair">+ New pair</button><button id="clearPoints">Clear all</button></div>
+      <div class="table-wrap">
+        <table><thead><tr><th>ID</th><th>Role</th><th>H&amp;E</th><th>DAPI</th><th></th></tr></thead><tbody id="pairs"></tbody></table>
+      </div>
+      <button class="primary export" id="exportCsv">Download paired_points.csv</button>
+      <div class="status" id="status">Opening image pyramids…</div>
+      <div class="meta" id="coordsMeta"></div>
+    </aside>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>
