@@ -1,4 +1,0 @@
-# Additional codec for the Xenium JPEG2000 OME-TIFF files.
-# The virtues environment already provides numpy, scipy, tifffile, zarr, and pyarrow.
-imagecodecs>=2025.1.1
-
