@@ -64,9 +64,9 @@ class MultiplexVirtuesEncoder(nn.Module):
         if self.use_prior_embedding:
             assert prior_bias_embeddings is not None, "prior_bias_embeddings must be provided if prior_bias_embedding_type is not 'empty'"
             if self.prior_bias_embedding_type == 'learnable':
-                self.prior_bias_embeddings = nn.Parameter(self.prior_bias_embeddings)
+                self.prior_bias_embeddings = nn.Parameter(prior_bias_embeddings)
             elif self.prior_bias_embedding_type == 'zero':
-                self.prior_bias_embeddings = nn.Parameter(torch.zeros_like(self.prior_bias_embeddings))
+                self.prior_bias_embeddings = nn.Parameter(torch.zeros_like(prior_bias_embeddings))
             else:
                 self.register_buffer('prior_bias_embeddings', prior_bias_embeddings, persistent=False)
 

@@ -17,43 +17,30 @@ import pyarrow.parquet as pq
 
 
 INPUT_COLUMNS = [
-    "transcript_id",
     "cell_id",
     "feature_name",
     "x_location",
     "y_location",
     "qv",
     "is_gene",
-    "codeword_index",
-    "codeword_category",
 ]
 OUTPUT_COLUMNS = [
     "tile_idx",
-    "tile_row",
-    "tile_col",
     "x_local_um",
     "y_local_um",
-    "transcript_id",
-    "cell_id",
     "feature_name",
-    "codeword_index",
     "qv",
     "is_gene",
-    "codeword_category",
+    "cell_id",
 ]
 OUTPUT_SCHEMA = pa.schema([
     pa.field("tile_idx", pa.int32(), nullable=False),
-    pa.field("tile_row", pa.int16(), nullable=False),
-    pa.field("tile_col", pa.int16(), nullable=False),
     pa.field("x_local_um", pa.float32(), nullable=False),
     pa.field("y_local_um", pa.float32(), nullable=False),
-    pa.field("transcript_id", pa.uint64(), nullable=False),
-    pa.field("cell_id", pa.string()),
     pa.field("feature_name", pa.string(), nullable=False),
-    pa.field("codeword_index", pa.int32(), nullable=False),
     pa.field("qv", pa.float32(), nullable=False),
     pa.field("is_gene", pa.bool_(), nullable=False),
-    pa.field("codeword_category", pa.string()),
+    pa.field("cell_id", pa.string()),
 ])
 
 
@@ -83,7 +70,7 @@ def partition_transcripts(
     metadata = json.loads(index_metadata_path.read_text(encoding="utf-8"))
     height_px = int(metadata["source_height_px"])
     width_px = int(metadata["source_width_px"])
-    xenium_mpp = float(metadata["xenium_mpp_um"])
+    xenium_mpp = float(metadata["mpp"])
     tile_size_px = int(metadata["tile_size_px"])
     n_rows, n_cols = (int(value) for value in metadata["tile_grid"])
     tile_span_um = tile_size_px * xenium_mpp
@@ -160,7 +147,7 @@ def partition_transcripts(
                         block_dir / "events.parquet",
                         OUTPUT_SCHEMA,
                         compression="zstd",
-                        use_dictionary=["cell_id", "feature_name", "codeword_category"],
+                        use_dictionary=["cell_id", "feature_name"],
                     )
                     writers[int(block_id)] = writer
 
@@ -189,7 +176,7 @@ def partition_transcripts(
     result: dict[str, Any] = {
         "source": str(source_path),
         "tile_index": str(index_dir / "tiles.csv"),
-        "xenium_mpp_um": xenium_mpp,
+        "mpp": xenium_mpp,
         "tile_size_px": tile_size_px,
         "tile_span_um": tile_span_um,
         "tile_grid": [n_rows, n_cols],

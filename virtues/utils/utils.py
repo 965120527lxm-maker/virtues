@@ -59,16 +59,19 @@ def load_marker_embeddings(embedding_dir : str):
 def to_device(x, device):
     """
     Moves tensor(s) to the specified device.
-    x: tensor or list/tuple of tensors
+    x: tensor, dict, or list/tuple of tensors
     device: target device (e.g., 'cuda' or 'cpu')
     """
+    if isinstance(x, dict):
+        return {k: to_device(v, device) for k, v in x.items()}
     if isinstance(x, list):
         return [to_device(i, device) for i in x]
     if isinstance(x, tuple):
         return [to_device(i, device) for i in x]
     if x is None:
         return None
-    else:
+    if isinstance(x, torch.Tensor):
         return x.to(device)
+    return x
     
 

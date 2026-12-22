@@ -44,12 +44,12 @@ xe/
 
 各文件职责如下。
 
-- `xe_types.py` 定义 `Transcripts`、`XeniumTileMetadata`、`XeniumTile` 等数据类型和 shape/dtype 约定。它不负责文件读取或模型训练。
-- `xe_datasets.py` 根据 tile index、Zarr tile store 和 transcript Parquet 分区构造一个 `XeniumTile`。
-- `xe_collate.py` 堆叠固定形状的图像和标签，并保留或拼接每 tile 数量不同的 transcript 点。
-- `xe_rna_rasterizer.py` 将稀疏 transcript 点按 gene 和空间 patch 转成局部 RNA 图像。这个步骤保留 patch 内的点位置。
-- `xe_tokenizer.py` 将模态 patch 投影到模型维度，加入 modality、gene/marker identity 和空间位置编码，并生成 patch summary tokens。
-- `xe_pretraining.py` 组织多模态遮挡、decoder 目标和各模态重建损失。随机重建 mask 在预训练流程中生成。
+- `xe_types.py` 定义 `Transcripts`、`XeniumTile` 等数据类型和 shape/dtype 约定；当前 `XeniumTile` 只保存稀疏 transcripts、`tile_idx` 和 `mpp`。
+- `xe_datasets.py` 根据 tile index 和 transcript Parquet 分区构造一个 `XeniumTile`。
+- `xe_collate.py` 拼接每 tile 数量不同的稀疏 transcript 事件和 tile 分辨率信息。
+- `xe_rna_rasterizer.py` 将稀疏 transcript 点 rasterize 为 gene-channel × macro-patch 图；当前 macro-patch 为 32×32 px。
+- `xe_tokenizer.py` 提供 gene prior embedding 初始化；patch tokenization 和位置编码由 VirTues `MultiplexVirtuesEncoder` 负责。
+- `xe_pretraining.py` 使用 `MultiplexVirtues` 做 RNA-only masked reconstruction，组织 gene-channel mask、decoder target 和重建损失。
 - `train_xe.py` 读取配置并连接 Dataset、模型、优化器和训练循环。
 - `configs/xe_pretraining_config.yaml` 保存数据路径、分辨率、tile/patch 尺寸、批大小和训练参数。
 - `scripts/xe/` 中的脚本负责一次性或离线的 tile index 生成、transcript 分区和图像/标签预处理。
@@ -62,7 +62,7 @@ xe/
 - transcript 坐标使用 tile-local 微米单位，顺序为 `(x,y)`。图像张量访问顺序仍为 `[channel,y,x]`。
 - `gene_indices` 和 `protein_marker_indices` 是各自固定 vocabulary/embedding table 中的索引，不使用每个 tile 单独生成的编号。未映射项使用 `-1`。
 - `qv` 保留 Xenium transcript 质量分数。筛选阈值由配置或明确的预处理步骤控制，避免在 Dataset 中静默丢弃事件。
-- `cell_instance_mask` 和 `nucleus_mask` 是逐像素整数标签图。它们与预训练 reconstruction mask 含义不同，不能共用字段。
+- `cell_instance_mask` 和 `nucleus_mask` 是逐像素整数标签图；当前预训练 sample 不读取它们，下游可从 Zarr 按 `tile_idx` 读取。它们与预训练 reconstruction mask 含义不同，不能共用字段。
 - 重采样 label mask 时使用最近邻插值。图像强度使用配置明确的插值和归一化方式。
 - `XeniumTile` 保存对齐后的 tile 数据。RNA patch maps 和模型 tokens 在 rasterizer/tokenizer 阶段生成。
 
@@ -86,6 +86,17 @@ xe/
 - 新代码优先遵循 VirTues 现有接口与依赖。确需改动 encoder 时，说明模态 token 结构、mask 结构和 decoder target 的变化。
 
 
-## Dataset 实现进度
+## 训练实现进度
 
-2026-12-19 的 `virtues/data/xe_datasets.py` 极简版已能从 `tile_arrays.zarr` 和 transcript block Parquet 组装 `XeniumTile`，并生成边缘 tile 的 `valid_pixel_mask`。图像保留 Zarr 中的原始 dtype。强度归一化、RNA rasterization、augmentation、预训练 mask 与 decoder target 尚未接入。
+2026-12-22 当前 Xenium 侧为 RNA-only 分支：不输入 H&E/DAPI/protein，只保留稀疏 transcripts，并 rasterize 成 gene-channel × macro-patch 图后送入 `MultiplexVirtues`。
+
+2026-12-20 已接通 Xenium 预训练的 IO、tokenizer、模型、损失和训练入口：
+
+- `xe_datasets.py` 从 `tile_arrays.zarr` 和 transcript block Parquet 组装 `XeniumTile`，并生成边缘 tile 的 `valid_pixel_mask`。
+- `xe_collate.py` 堆叠图像和标签，并拼接变长 transcript 事件，附带 `transcripts_counts`。
+- `xe_rna_rasterizer.py` 将 transcript 点转成 active `(gene, patch)` token 的局部 `4x4` 直方图 `local_images`，以及对应的 `counts`、`qv_mean` 和 patch 坐标。
+- `xe_tokenizer.py` 提供 `XeniumImageNormalizer` 和 RNA tokenizer；图像 patch projection 和 channel/position 编码由 VirTues encoder 负责。
+- `xe_pretraining.py` 复用 VirTues 的 `MultiplexVirtuesEncoder` / `MultiplexVirtuesDecoder` 处理图像分支，`TransformerEncoder` 处理融合和 RNA decoder，并实现 masked image/RNA 重建与 `XeniumMaskedReconstructionLoss`。
+- `train_xe.py` 读取 `configs/xe_pretraining_config.yaml`，支持 bf16/fp16、梯度累积、余弦学习率、周期 checkpoint 和续训。
+- 训练入口支持按 32×32 tile 空间 block 留出验证集（`data.val_block_fraction`）、固定 mask seed 的验证评估，以及按 `val_loss` 保存 `checkpoint_best.pt` 和 early stopping。
+- 图像归一化统计缓存在配置的 `data.normalization_stats`；缺失时由训练入口基于有限采样 tile 计算。

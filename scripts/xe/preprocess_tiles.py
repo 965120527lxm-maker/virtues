@@ -344,8 +344,8 @@ def preprocess_tiles(
     tiles = list(csv.DictReader(index_path.open(newline="", encoding="utf-8")))
     tile_count = len(tiles)
     tile_size = int(slide_metadata["tile_size_px"])
-    target_mpp = float(slide_metadata["xenium_mpp_um"])
-    xenium_mpp = float(slide_metadata["xenium_mpp_um"])
+    target_mpp = float(slide_metadata["mpp"])
+    xenium_mpp = float(slide_metadata["mpp"])
     if not math.isclose(target_mpp, xenium_mpp, rel_tol=0.0, abs_tol=1e-8):
         raise ValueError("This native-resolution preprocessing requires matching MPP.")
 

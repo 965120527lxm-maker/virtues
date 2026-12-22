@@ -1,0 +1,57 @@
+data:
+  index_dir: xe_human_kidney_data/prepared/full_slide_native_128
+  transcript_dir: xe_human_kidney_data/prepared/full_slide_native_128/offline/transcripts_by_block
+  gene_panel: xe_human_kidney_data/raw/transcripts/gene_panel.json
+  tile_size_px: 128
+  patch_size_px: 32
+  qv_min: null
+  qv_scale: 40.0
+  limit_tiles: null
+  val_block_fraction: 0.1
+  val_split_seed: 42
+
+model:
+  model_dim: 256
+  feedforward_dim: 512
+  num_heads: 8
+  encoder_pattern: hvhvhv
+  decoder_pattern: hv
+  num_decoder_hidden_layers: 0
+  positional_embedding_type: rope
+  dropout: 0.0
+  norm_after_encoder_decoder: true
+  masking_ratio: [0.5, 0.9]
+
+training:
+  batch_size: 4
+  epochs: 10
+  lr: 0.0002
+  weight_decay: 0.01
+  grad_clip: 1.0
+  grad_accum_steps: 1
+  amp: bf16
+  num_workers: 4
+  log_every: 20
+  save_every_steps: 2000
+  warmup_steps: 200
+  max_steps: null
+  seed: 42
+
+experiment:
+  name: xe_rna_pretrain
+  experiments_dir: expt
+  resume: false
+
+validation:
+  enabled: true
+  every_epochs: 1
+  batch_size: 4
+  num_workers: 4
+  max_tiles: 2048
+  mask_seed: 1234
+
+early_stopping:
+  enabled: true
+  monitor: val_loss
+  patience: 2
+  min_delta: 0.0001
